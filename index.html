@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Past Perfect Challenge</title>
+    <style>
+        :root {
+            --primary: #f59e0b;
+            --success: #10b981;
+            --danger: #ef4444;
+            --dark: #1e1e2e;
+            --light: #f8fafc;
+        }
+
+        body {
+            font-family: -apple-system, system-ui, sans-serif;
+            background-color: var(--dark);
+            color: var(--light);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        #quiz-container {
+            background: white;
+            color: #1e293b;
+            width: 100%;
+            max-width: 600px;
+            border-radius: 24px;
+            padding: 40px 30px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            text-align: center;
+            transition: background-color 0.4s ease;
+        }
+
+        #progress-wrapper {
+            width: 100%;
+            height: 10px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        #progress-bar {
+            height: 100%;
+            width: 100%;
+            background: var(--primary);
+            transition: width 1s linear;
+        }
+
+        #question-text {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 25px;
+            min-height: 60px;
+            line-height: 1.4;
+        }
+
+        #answer-input {
+            width: 100%;
+            padding: 20px;
+            font-size: 1.2rem;
+            border: 3px solid #cbd5e1;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-sizing: border-box;
+            text-align: center;
+            outline: none;
+            font-weight: 600;
+        }
+
+        .submit-btn {
+            width: 100%;
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 22px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            border-radius: 15px;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+
+        .correct-flash { background-color: var(--success) !important; color: white !important; }
+        .wrong-flash { background-color: var(--danger) !important; color: white !important; }
+        .correct-flash #question-text, .wrong-flash #question-text { color: white; }
+
+        .hidden { display: none; }
+        #stats { margin-bottom: 10px; font-weight: bold; color: #64748b; }
+    </style>
+</head>
+<body>
+
+    <div id="quiz-container">
+        <div id="game-view">
+            <div id="stats">Question <span id="q-count">1</span>/20</div>
+            <div id="progress-wrapper"><div id="progress-bar"></div></div>
+            
+            <div id="question-text">Loading...</div>
+            
+            <input type="text" id="answer-input" 
+                   placeholder="Type the Past Perfect form..." 
+                   autocomplete="off" 
+                   autocorrect="off" 
+                   spellcheck="false">
+            
+            <button class="submit-btn" id="submit-btn">Submit Answer</button>
+        </div>
+
+        <div id="score-screen" class="hidden">
+            <h2 style="font-size: 2rem;">Quiz Finished!</h2>
+            <p style="font-size: 1.5rem;">Score: <span id="final-score">0</span>/20</p>
+            <button class="submit-btn" id="restart-btn" style="background: var(--dark)">Restart Quiz</button>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            { q: "When I arrived, the train ___ (leave).", a: "had left" },
+            { q: "She told me she ___ (see) that movie before.", a: "had seen" },
+            { q: "The grass was yellow because it ___ (not/rain) all summer.", a: "had not rained" },
+            { q: "They were late because they ___ (lose) their way.", a: "had lost" },
+            { q: "After we ___ (finish) dinner, we went for a walk.", a: "had finished" },
+            { q: "I didn't know who he was. I ___ (never/meet) him.", a: "had never met" },
+            { q: "The house was quiet because everyone ___ (go) to bed.", a: "had gone" },
+            { q: "He failed the test because he ___ (not/study).", a: "had not studied" },
+            { q: "___ (you/eat) before you came here?", a: "had you eaten" },
+            { q: "By the time I was 10, I ___ (learn) to play piano.", a: "had learned" },
+            { q: "The restaurant was full; we ___ (not/make) a reservation.", a: "had not made" },
+            { q: "She realized she ___ (forget) her keys at home.", a: "had forgotten" },
+            { q: "Everything was white because it ___ (snow) all night.", a: "had snowed" },
+            { q: "I apologized because I ___ (break) his glass.", a: "had broken" },
+            { q: "They ___ (live) in Paris for 5 years before they moved.", a: "had lived" },
+            { q: "Why was he angry? ___ (he/hear) the news?", a: "had he heard" },
+            { q: "The phone rang, but I ___ (already/leave) the house.", a: "had already left" },
+            { q: "We were hungry because we ___ (not/eat) lunch.", a: "had not eaten" },
+            { q: "She was happy because she ___ (win) the race.", a: "had won" },
+            { q: "He said that he ___ (buy) a new car.", a: "had bought" }
+        ];
+
+        let currentIdx = 0;
+        let score = 0;
+        let isLocked = false;
+        let timer;
+        const TIME_LIMIT = 50000;
+
+        const container = document.getElementById('quiz-container');
+        const questionEl = document.getElementById('question-text');
+        const inputEl = document.getElementById('answer-input');
+        const submitBtn = document.getElementById('submit-btn');
+        const progressBar = document.getElementById('progress-bar');
+        const countEl = document.getElementById('q-count');
+
+        function startTimer() {
+            progressBar.style.transition = 'none';
+            progressBar.style.width = '100%';
+            void progressBar.offsetWidth; 
+            progressBar.style.transition = `width ${TIME_LIMIT/1000}s linear`;
+            progressBar.style.width = '0%';
+            timer = setTimeout(() => handleAnswer(""), TIME_LIMIT);
+        }
+
+        function loadQuestion() {
+            isLocked = false;
+            inputEl.value = "";
+            inputEl.disabled = false;
+            inputEl.focus();
+            questionEl.innerText = questions[currentIdx].q;
+            countEl.innerText = currentIdx + 1;
+            startTimer();
+        }
+
+        function handleAnswer(userText) {
+            if (isLocked) return;
+            isLocked = true;
+            clearTimeout(timer);
+            inputEl.disabled = true;
+
+            const correctStr = questions[currentIdx].a.trim().toLowerCase();
+            const userStr = userText.trim().toLowerCase();
+
+            // Support both "hadn't" and "had not"
+            const normalizedUser = userStr.replace("n't", " not");
+            const normalizedCorrect = correctStr.replace("n't", " not");
+
+            const isCorrect = normalizedUser === normalizedCorrect;
+            if (isCorrect) score++;
+
+            container.classList.add(isCorrect ? 'correct-flash' : 'wrong-flash');
+            if(!isCorrect) inputEl.value = `Correct: ${questions[currentIdx].a}`;
+
+            setTimeout(() => {
+                container.classList.remove('correct-flash', 'wrong-flash');
+                currentIdx++;
+                if (currentIdx < questions.length) {
+                    loadQuestion();
+                } else {
+                    showResults();
+                }
+            }, 1500);
+        }
+
+        submitBtn.addEventListener('click', () => handleAnswer(inputEl.value));
+        inputEl.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleAnswer(inputEl.value); });
+        document.getElementById('restart-btn').addEventListener('click', () => {
+            currentIdx = 0; score = 0;
+            document.getElementById('game-view').classList.remove('hidden');
+            document.getElementById('score-screen').classList.add('hidden');
+            loadQuestion();
+        });
+
+        loadQuestion();
+    </script>
+</body>
+</html>
